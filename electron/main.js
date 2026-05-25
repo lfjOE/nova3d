@@ -1,9 +1,6 @@
 const { app, BrowserWindow } = require('electron');
 const path = require('path');
 
-const isPackaged = app.isPackaged;
-const distPath = path.join(__dirname, '..', 'dist', 'index.html');
-
 function createWindow() {
   const win = new BrowserWindow({
     width: 1200,
@@ -19,10 +16,10 @@ function createWindow() {
     },
   });
 
-  if (!isPackaged && process.env.VITE_DEV_SERVER === '1') {
+  if (!app.isPackaged) {
     win.loadURL('http://localhost:5173');
   } else {
-    win.loadFile(distPath);
+    win.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
   }
 
   win.setMenuBarVisibility(false);

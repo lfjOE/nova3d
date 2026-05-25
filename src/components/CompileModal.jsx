@@ -8,10 +8,14 @@ const PHASES = [
   'Optimizando renderizado',
 ];
 
-export default function CompileModal({ lineCount, compiled, onCompileDone, onClose, onDownload }) {
+export default function CompileModal({ lineCount, compiled, onCompileDone, onClose, onDownload, diagnostics = [] }) {
   const [phase, setPhase] = useState(0);
   const [progress, setProgress] = useState(0);
   const timerRef = useRef(null);
+
+  const errors = diagnostics.filter(d => d.severity === 'error');
+  const warnings = diagnostics.filter(d => d.severity === 'warning');
+  const hasErrors = errors.length > 0;
 
   useEffect(() => {
     const totalTime = 2000;
@@ -48,7 +52,7 @@ export default function CompileModal({ lineCount, compiled, onCompileDone, onClo
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-3 border-b border-slate-700">
           <span className="text-sm font-medium text-slate-200">
-            {compiled ? 'Compilación finalizada' : 'Compilando...'}
+            {!compiled ? 'Compilando...' : (hasErrors ? 'Compilación con errores' : 'Compilación finalizada')}
           </span>
           {compiled && (
             <button
@@ -96,6 +100,52 @@ export default function CompileModal({ lineCount, compiled, onCompileDone, onClo
                 ))}
               </div>
             </>
+          ) : hasErrors ? (
+            /* Error state */
+            <div className="flex flex-col items-center py-2">
+              <div className="w-14 h-14 rounded-full bg-red-500/20 flex items-center justify-center mb-4">
+                <svg className="w-8 h-8 text-red-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </div>
+              <p className="text-lg font-semibold text-slate-100 mb-3">Compilación fallida</p>
+              <div className="w-full rounded-lg px-4 py-3 text-sm text-slate-300 space-y-1"
+                   style={{ background: '#1e293b' }}>
+                <div className="flex justify-between">
+                  <span className="text-slate-400">Archivo</span>
+                  <span>programa.nova</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-400">Líneas</span>
+                  <span>{lineCount}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-400">Errores</span>
+                  <span className="text-red-400">{errors.length}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-400">Advertencias</span>
+                  <span className="text-amber-400">{warnings.length}</span>
+                </div>
+              </div>
+
+              {/* Error list */}
+              <div className="w-full mt-3 max-h-40 overflow-y-auto space-y-1">
+                {errors.slice(0, 10).map((e, i) => (
+                  <div key={i} className="flex items-start gap-2 text-xs text-red-300 bg-red-500/10 rounded px-3 py-1.5">
+                    <span className="text-red-400 font-mono shrink-0">Ln {e.line}</span>
+                    <span>{e.message}</span>
+                  </div>
+                ))}
+                {errors.length > 10 && (
+                  <div className="text-xs text-slate-500 text-center py-1">
+                    ... y {errors.length - 10} errores más
+                  </div>
+                )}
+              </div>
+
+              <p className="text-xs text-slate-500 mt-3">Corrige los errores en el panel de Problemas</p>
+            </div>
           ) : (
             /* Success state */
             <div className="flex flex-col items-center py-2">
@@ -105,7 +155,7 @@ export default function CompileModal({ lineCount, compiled, onCompileDone, onClo
                 </svg>
               </div>
               <p className="text-lg font-semibold text-slate-100 mb-3">Compilación exitosa</p>
-              <div className="w-full bg-slate-750 rounded-lg px-4 py-3 text-sm text-slate-300 space-y-1"
+              <div className="w-full rounded-lg px-4 py-3 text-sm text-slate-300 space-y-1"
                    style={{ background: '#1e293b' }}>
                 <div className="flex justify-between">
                   <span className="text-slate-400">Archivo</span>
@@ -119,6 +169,12 @@ export default function CompileModal({ lineCount, compiled, onCompileDone, onClo
                   <span className="text-slate-400">Errores</span>
                   <span className="text-emerald-400">0</span>
                 </div>
+                {warnings.length > 0 && (
+                  <div className="flex justify-between">
+                    <span className="text-slate-400">Advertencias</span>
+                    <span className="text-amber-400">{warnings.length}</span>
+                  </div>
+                )}
               </div>
               <button
                 onClick={onDownload}

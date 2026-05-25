@@ -1,13 +1,32 @@
-import { useRef, useEffect, useCallback } from 'react';
+import { useRef, useCallback, useMemo } from 'react';
+import { highlight } from '../lang/nova3dHighlighter';
 
-export default function Editor({ code, onChange }) {
+export default function Editor({ code, onChange, diagnostics = [] }) {
   const textareaRef = useRef(null);
   const lineNumbersRef = useRef(null);
+  const highlightRef = useRef(null);
   const lines = code.split('\n');
 
+  // Build a map of line -> worst severity for gutter markers
+  const lineMarkers = {};
+  for (const d of diagnostics) {
+    const existing = lineMarkers[d.line];
+    if (!existing || (d.severity === 'error' && existing !== 'error')) {
+      lineMarkers[d.line] = d.severity;
+    }
+  }
+
+  // Memoize highlighted HTML so we don't re-highlight on every render
+  const highlightedHtml = useMemo(() => highlight(code), [code]);
+
   const syncScroll = useCallback(() => {
-    if (textareaRef.current && lineNumbersRef.current) {
-      lineNumbersRef.current.scrollTop = textareaRef.current.scrollTop;
+    const ta = textareaRef.current;
+    if (ta && lineNumbersRef.current) {
+      lineNumbersRef.current.scrollTop = ta.scrollTop;
+    }
+    if (ta && highlightRef.current) {
+      highlightRef.current.scrollTop = ta.scrollTop;
+      highlightRef.current.scrollLeft = ta.scrollLeft;
     }
   }, []);
 
@@ -30,30 +49,49 @@ export default function Editor({ code, onChange }) {
       {/* Line numbers gutter */}
       <div
         ref={lineNumbersRef}
-        className="overflow-hidden text-slate-500 text-sm font-mono py-3 px-3 select-none text-right leading-5"
-        style={{ minWidth: '3rem', background: '#111827' }}
+        className="editor-gutter"
         aria-hidden="true"
       >
-        {lines.map((_, i) => (
-          <div key={i + 1} className="h-5">
-            {i + 1}
-          </div>
-        ))}
+        {lines.map((_, i) => {
+          const lineNum = i + 1;
+          const marker = lineMarkers[lineNum];
+          return (
+            <div
+              key={lineNum}
+              className={`editor-gutter-line ${marker ? `gutter-${marker}` : ''}`}
+            >
+              {marker && (
+                <span className={`gutter-marker gutter-marker-${marker}`} />
+              )}
+              <span>{lineNum}</span>
+            </div>
+          );
+        })}
       </div>
 
-      {/* Code textarea */}
-      <textarea
-        ref={textareaRef}
-        value={code}
-        onChange={(e) => onChange(e.target.value)}
-        onScroll={syncScroll}
-        onKeyDown={handleKeyDown}
-        spellCheck={false}
-        className="flex-1 bg-slate-900 text-slate-100 font-mono text-sm p-3 resize-none outline-none
-                   border-0 leading-5 overflow-auto"
-        style={{ tabSize: 2 }}
-        aria-label="Editor de código Nova3D"
-      />
+      {/* Code area — highlight layer + transparent textarea */}
+      <div className="editor-code-area">
+        {/* Syntax-highlighted layer (behind the textarea) */}
+        <pre
+          ref={highlightRef}
+          className="editor-highlight-layer"
+          aria-hidden="true"
+          dangerouslySetInnerHTML={{ __html: highlightedHtml }}
+        />
+
+        {/* Transparent textarea for actual editing */}
+        <textarea
+          ref={textareaRef}
+          value={code}
+          onChange={(e) => onChange(e.target.value)}
+          onScroll={syncScroll}
+          onKeyDown={handleKeyDown}
+          spellCheck={false}
+          className="editor-textarea"
+          style={{ tabSize: 2 }}
+          aria-label="Editor de código Nova3D"
+        />
+      </div>
     </div>
   );
 }

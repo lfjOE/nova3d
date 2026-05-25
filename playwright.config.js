@@ -6,7 +6,6 @@ export default defineConfig({
   retries: 1,
   use: {
     baseURL: 'http://localhost:5173',
-    channel: 'chrome',
     headless: true,
     viewport: { width: 1280, height: 800 },
     actionTimeout: 10000,
